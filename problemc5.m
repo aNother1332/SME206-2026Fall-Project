@@ -1,0 +1,76 @@
+c=3e8;
+fc=77e9;
+B=150e6;
+Tc=8e-6;
+Fs=128e6;
+
+Nd=128;
+K=B/Tc;
+Nr=floor(Fs*Tc);
+x3=zeros(1,Nr*Nd);
+
+Vr_list=0:0.02:1.98;
+V_value=zeros(1,100);
+V_error=zeros(1,100);
+R0=50.3;
+for j=1:100
+    for i=1:1:128
+        Vr=Vr_list(j);
+        t=(1:Nr)/Fs;
+        t_total=Tc*(i-1)+t;
+
+        phi_t=2*pi*(fc*t+K/2*t.^2);
+
+        R=R0+Vr*t_total;
+        tau=2*R/c;
+
+        phi_r=2*pi*(fc*(t-tau)+K/2*(t-tau).^2);
+
+        x3(Nr*(i-1)+1:Nr*(i))=0.5*cos(phi_t-phi_r);
+    end
+
+    v=zeros(1,127);
+    R=zeros(1,127);
+
+    for i=1:1:127
+        x=x3(Nr*(i-1)+1:Nr*(i));
+        y=x3(Nr*(i)+1:Nr*(i+1));
+
+        X=fft(x);
+        X=X(2:ceil(Nr/2));
+        Y=fft(y);
+        Y=Y(2:ceil(Nr/2));
+        X_abs=abs(X);
+        Y_abs=abs(Y);
+
+        f=(1:ceil(Nr/2)-1)*Fs/Nr;
+
+        [~,indexX]=max(X_abs);
+        [~,indexY]=max(Y_abs);
+
+        X_angle=angle(X(indexX));
+        Y_angle=angle(Y(indexY));
+        delta=Y_angle-X_angle;
+        if delta>pi
+            delta=delta-2*pi;
+        elseif delta<-pi
+            delta=delta+2*pi;
+        end
+        v(i)=c*delta/(4*pi*fc*Tc);
+
+        fm=abs(f(indexX));
+        R(i)=c*fm/(2*K);
+
+    end
+    V_value(j)=mean(v);
+    V_error(j)=abs(V_value(j)-Vr);
+end
+
+figure;
+nv=(1:100);
+stem(nv,V_error);
+
+V_error_average=mean(V_error);
+disp(V_error_average);
+xlabel('第i个速度采样点');
+ylabel('误差');
